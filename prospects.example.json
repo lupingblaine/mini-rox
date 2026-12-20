@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Jordan Lee",
+    "company": "Microsoft",
+    "role": "Director of Sales Operations",
+    "email": "jordan.lee@example.com",
+    "notes": "Fictional scenario for a B2B technology company. Jordan approves software purchases for a sales team that copies deal updates between spreadsheets and its CRM every Friday. The team wants to automate those updates."
+  },
+  {
+    "name": "Taylor Brooks",
+    "company": "Walmart",
+    "role": "Retail Operations Intern",
+    "email": "taylor.brooks@example.com",
+    "notes": "Fictional retail scenario. Taylor is learning how the team tracks inventory, has no purchasing authority and has reported no need for automation."
+  }
+]

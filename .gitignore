@@ -1,0 +1,15 @@
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*crm_records.json*
+prospects.json
+*.sqlite*
+.pytest_cache/
+.streamlit/secrets.toml
+.backup-v2/
+.backup-v1-original/
+
+.DS_Store
+.backup-*/
