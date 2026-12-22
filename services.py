@@ -95,3 +95,58 @@ def parse_search(data):
     if not evidence:
         raise ServiceError("Google returned no cited evidence. Check the company and domain or turn off search to use notes only.")
     return {"sources": evidence, "suggestions": meta.get("searchEntryPoint", {}).get("renderedContent", "")}
+
+
+INTEGRATIONS = {"tavily": "TAVILY_API_KEY", "hubspot": "HUBSPOT_ACCESS_TOKEN"}
+
+
+def request(service, method, url, payload, allow_missing=False):
+    import requests
+    key = setting(INTEGRATIONS[service])
+    if not key:
+        raise ServiceError(f"Configure {INTEGRATIONS[service]} first.")
+    try:
+        response = requests.request(method, url, json=payload, timeout=(5, 30),
+                                    allow_redirects=False, headers={"Authorization": "Bearer " + key})
+        if allow_missing and response.status_code == 404:
+            return None
+        if not 200 <= response.status_code < 300:
+            raise ServiceError(f"{service} returned HTTP {response.status_code}. Check permissions and quota.")
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ServiceError(f"Invalid {service} response.")
+        return data
+    except requests.RequestException:
+        raise ServiceError(f"{service} connection failed. Verify the result before retrying.") from None
+
+
+def tavily_search(company):
+    from urllib.parse import urlsplit
+    data = request("tavily", "POST", "https://api.tavily.com/search", {
+        "query": f"{company} official company industry employees funding news",
+        "search_depth": "basic", "max_results": 5, "include_answer": False,
+    })
+    sources = []
+    for item in data.get("results") or []:
+        url = item.get("url", "")
+        parsed = urlsplit(url)
+        snippet = (item.get("content") or "").strip()
+        if parsed.scheme in ("https", "http") and parsed.hostname and snippet:
+            sources.append(dict(title=item.get("title") or parsed.hostname, url=url, text=snippet[:1200]))
+    if not sources:
+        raise ServiceError("No Tavily sources found. Check the company name or choose another source.")
+    return {"sources": sources, "source_type": "tavily"}
+
+
+def sync_contact(contact):
+    from urllib.parse import quote
+    url = "https://api.hubapi.com/crm/v3/objects/contacts"
+    email = contact["email"].strip().lower()
+    props = {"company": contact["company"], "jobtitle": contact["role"], "firstname": contact["name"]}
+    data = request("hubspot", "PATCH", f"{url}/{quote(email, safe='')}?idProperty=email",
+                   {"properties": props}, allow_missing=True)
+    if data is None:
+        data = request("hubspot", "POST", url, {"properties": {**props, "email": email}})
+    if not data.get("id"):
+        raise ServiceError("No contact ID returned. Check HubSpot before retrying.")
+    return str(data["id"])
